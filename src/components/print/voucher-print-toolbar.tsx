@@ -11,6 +11,8 @@ export function VoucherPrintToolbar({
   pageCount,
   backHref = "/vouchers/batches",
   backLabel = "Kembali ke Batch",
+  showQr,
+  onToggleQr,
 }: {
   title: string;
   subtitle?: string;
@@ -18,6 +20,8 @@ export function VoucherPrintToolbar({
   pageCount: number;
   backHref?: string;
   backLabel?: string;
+  showQr?: boolean;
+  onToggleQr?: (next: boolean) => void;
 }) {
   return (
     <div className="print:hidden sticky top-0 z-20 mb-4 flex flex-wrap items-center justify-between gap-3 border-b bg-white px-4 py-3 shadow-xs">
@@ -38,10 +42,24 @@ export function VoucherPrintToolbar({
         </div>
       </div>
 
-      <Button size="sm" onClick={() => window.print()} disabled={count === 0}>
-        <Printer className="size-4" />
-        Cetak / Simpan PDF (A4)
-      </Button>
+      <div className="flex items-center gap-3">
+        {onToggleQr ? (
+          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 select-none">
+            <input
+              type="checkbox"
+              checked={Boolean(showQr)}
+              onChange={(e) => onToggleQr(e.target.checked)}
+              className="size-3.5 accent-sky-600"
+            />
+            Tampilkan QR Code
+          </label>
+        ) : null}
+
+        <Button size="sm" onClick={() => window.print()} disabled={count === 0}>
+          <Printer className="size-4" />
+          Cetak / Simpan PDF (A4)
+        </Button>
+      </div>
     </div>
   );
 }

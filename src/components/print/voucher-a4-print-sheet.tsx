@@ -1,4 +1,6 @@
-import { formatIDR } from "@/lib/utils";
+"use client";
+
+import { useState } from "react";
 import { VoucherPrintToolbar } from "./voucher-print-toolbar";
 
 export const VOUCHERS_PER_A4_PAGE = 50; // 5 columns x 10 rows per A4 portrait page
@@ -14,25 +16,7 @@ export interface PrintableVoucherCard {
   quotaLabel: string;
   dns: string;
   badgeColor: string;
-}
-
-export function getPriceBadgeColor(
-  price: number,
-  customColor?: string | null
-): string {
-  if (
-    customColor &&
-    /^#[0-9a-fA-F]{6}$/.test(customColor) &&
-    customColor.toUpperCase() !== "#FFFFFF"
-  ) {
-    return customColor;
-  }
-  if (price <= 3000) return "#ec4899";
-  if (price <= 5000) return "#2563eb";
-  if (price <= 10000) return "#059669";
-  if (price <= 15000) return "#d97706";
-  if (price <= 25000) return "#7c3aed";
-  return "#dc2626";
+  qrDataUrl?: string;
 }
 
 function chunkArray<T>(items: T[], size: number): T[][] {
@@ -58,6 +42,7 @@ export function VoucherA4PrintSheet({
   backLabel: string;
   emptyMessage?: string;
 }) {
+  const [showQr, setShowQr] = useState(true);
   const pages = chunkArray(cards, VOUCHERS_PER_A4_PAGE);
 
   return (
@@ -104,6 +89,8 @@ export function VoucherA4PrintSheet({
         pageCount={pages.length}
         backHref={backHref}
         backLabel={backLabel}
+        showQr={showQr}
+        onToggleQr={setShowQr}
       />
 
       {cards.length === 0 ? (
@@ -124,76 +111,220 @@ export function VoucherA4PrintSheet({
                 }`}
               >
                 <div className="voucher-a4-grid">
-                  {pageCards.map((card) => (
-                    <div
-                      key={`${card.num}-${card.username}`}
-                      className="flex h-full break-inside-avoid flex-col justify-between overflow-hidden rounded border border-slate-300 bg-white leading-tight"
-                    >
-                      {/* Header strip */}
-                      <div
-                        className="flex items-center justify-between gap-1 px-1.5 py-[2px] text-white"
-                        style={{ backgroundColor: card.badgeColor }}
-                      >
-                        <span className="truncate text-[8.5px] font-bold tracking-tight">
-                          SalikurNet
-                        </span>
-                        <span className="shrink-0 rounded bg-black/25 px-1 py-[1px] font-mono text-[8px] font-bold">
-                          {card.price > 0
-                            ? formatIDR(card.price)
-                            : card.profile || "Voucher"}
-                        </span>
-                      </div>
+                  {pageCards.map((card) => {
+                    const isCodeOnly =
+                      card.loginType === "vc" ||
+                      card.username === card.password;
+                    const codeFontSize =
+                      card.username.length > 8 ? "13px" : "16px";
 
-                      {/* Body (compact, without QR Code) */}
-                      <div className="flex flex-1 flex-col justify-center gap-0.5 px-1.5 py-0.5">
-                        <div className="flex items-center justify-between text-[7.5px] text-slate-500">
-                          <span>[{card.num}]</span>
-                          <span className="truncate font-medium text-slate-700">
-                            {card.uptimeLabel}
+                    return (
+                      <div
+                        key={`${card.num}-${card.username}`}
+                        className="relative h-full overflow-hidden break-inside-avoid bg-white"
+                        style={{ border: "1px solid #FFE6C7" }}
+                      >
+                        {/* Diagonal Colored Wedge Background */}
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 160 115"
+                          preserveAspectRatio="none"
+                          className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+                        >
+                          <polygon
+                            points="96,0 160,0 160,115 48,115"
+                            fill={card.badgeColor}
+                          />
+                        </svg>
+
+                        {/* PRICE (Top-Left Curved Badge) */}
+                        <div
+                          className="relative z-10 inline-flex items-baseline font-bold text-white"
+                          style={{
+                            marginTop: "3px",
+                            backgroundColor: card.badgeColor,
+                            borderRadius: "0 0 40px 0",
+                            padding: "2px 16px 2px 15px",
+                            fontFamily:
+                              "'Arial Narrow', 'Roboto Condensed', ui-sans-serif, sans-serif",
+                          }}
+                        >
+                          <span
+                            style={{
+                              position: "absolute",
+                              left: "3px",
+                              top: "2px",
+                              fontSize: "8.5px",
+                              fontWeight: 700,
+                            }}
+                          >
+                            Rp.
+                          </span>
+                          <span
+                            style={{
+                              fontSize: "19px",
+                              lineHeight: 1.05,
+                              letterSpacing: "-0.02em",
+                            }}
+                          >
+                            {card.price > 0
+                              ? card.price.toLocaleString("id-ID")
+                              : card.profile || "0"}
                           </span>
                         </div>
 
-                        {card.loginType === "vc" ||
-                        card.username === card.password ? (
-                          <div className="rounded border border-dashed border-slate-400 bg-slate-50 px-1 py-[3px] text-center">
-                            <p className="text-[6.5px] leading-none uppercase tracking-wider text-slate-500">
-                              Kode Voucher
-                            </p>
-                            <p className="mt-[2px] truncate font-mono text-[16px] leading-[1.15] font-extrabold tracking-wider text-slate-900">
-                              {card.username}
-                            </p>
+                        {/* NUM */}
+                        <div
+                          className="absolute z-10"
+                          style={{
+                            top: "30px",
+                            left: "4px",
+                            color: "#333333",
+                            fontSize: "8.5px",
+                            fontWeight: 600,
+                            lineHeight: 1,
+                          }}
+                        >
+                          [{card.num}]
+                        </div>
+
+                        {/* AKTIF & LIMIT (Top-Right) */}
+                        <div
+                          className="absolute z-10 text-right text-white"
+                          style={{
+                            top: "4px",
+                            right: "3px",
+                            lineHeight: 1.15,
+                          }}
+                        >
+                          <div style={{ fontSize: "7.5px", fontWeight: 700 }}>
+                            Aktif {card.uptimeLabel}
                           </div>
-                        ) : (
-                          <div className="rounded border border-dashed border-slate-400 bg-slate-50 px-1.5 py-[2px] font-mono text-[10px] leading-[1.2]">
-                            <p className="truncate">
-                              <span className="text-slate-500">U:</span>{" "}
-                              <strong className="font-extrabold text-slate-900">
+                          <div style={{ fontSize: "8px", fontWeight: 700 }}>
+                            Data {card.quotaLabel}
+                          </div>
+                        </div>
+
+                        {/* AKUN (Middle-Right) */}
+                        <div
+                          className="absolute z-10 text-right text-white"
+                          style={{
+                            top: "31px",
+                            right: "0px",
+                            maxWidth: "58%",
+                          }}
+                        >
+                          {isCodeOnly ? (
+                            <>
+                              <div
+                                className="inline-block font-bold text-white"
+                                style={{
+                                  backgroundColor: "#333333",
+                                  fontFamily: "'Courier New', monospace",
+                                  fontSize: "8px",
+                                  padding: "1px 6px",
+                                  marginBottom: "2px",
+                                }}
+                              >
+                                VOUCHER
+                              </div>
+                              <div
+                                className="truncate font-bold text-white"
+                                style={{
+                                  padding: "1px 4px 1px 6px",
+                                  borderTop: "1px solid #ffffff",
+                                  borderBottom: "1px solid #ffffff",
+                                  fontSize: codeFontSize,
+                                  lineHeight: 1.15,
+                                  fontFamily:
+                                    "'Trebuchet MS', ui-sans-serif, sans-serif",
+                                }}
+                              >
                                 {card.username}
-                              </strong>
-                            </p>
-                            <p className="truncate">
-                              <span className="text-slate-500">P:</span>{" "}
-                              <strong className="font-extrabold text-slate-900">
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div
+                                className="inline-block font-bold text-white"
+                                style={{
+                                  backgroundColor: "#333333",
+                                  fontFamily: "'Courier New', monospace",
+                                  fontSize: "8px",
+                                  padding: "1px 6px",
+                                  marginBottom: "2px",
+                                }}
+                              >
+                                MEMBER
+                              </div>
+                              <div
+                                className="truncate font-bold text-white"
+                                style={{
+                                  padding: "0px 4px 0px 6px",
+                                  borderTop: "1px solid #ffffff",
+                                  borderBottom: "1px solid #ffffff",
+                                  fontSize: "10.5px",
+                                  lineHeight: 1.25,
+                                  fontFamily: "'Courier New', monospace",
+                                }}
+                              >
+                                <span style={{ fontSize: "8px" }}>Us: </span>
+                                {card.username}
+                              </div>
+                              <div
+                                className="truncate font-bold text-white"
+                                style={{
+                                  padding: "0px 4px 0px 6px",
+                                  borderBottom: "1px solid #ffffff",
+                                  fontSize: "10.5px",
+                                  lineHeight: 1.25,
+                                  fontFamily: "'Courier New', monospace",
+                                }}
+                              >
+                                <span style={{ fontSize: "8px" }}>Ps: </span>
                                 {card.password}
-                              </strong>
-                            </p>
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        {/* QRCODE (Bottom-Left) */}
+                        {showQr && card.qrDataUrl ? (
+                          <div
+                            className="absolute z-10"
+                            style={{
+                              bottom: "11px",
+                              left: "4px",
+                              width: "42px",
+                              height: "42px",
+                            }}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={card.qrDataUrl}
+                              alt={`QR ${card.username}`}
+                              width={42}
+                              height={42}
+                              className="h-[42px] w-[42px] bg-white p-[1px]"
+                            />
                           </div>
-                        )}
+                        ) : null}
 
-                        <p className="truncate text-[7.5px] text-slate-600">
-                          Kuota: <strong>{card.quotaLabel}</strong>
-                        </p>
+                        {/* LOGIN (Bottom-Right) */}
+                        <div
+                          className="absolute z-10 truncate text-right font-bold text-white"
+                          style={{
+                            bottom: "2px",
+                            right: "4px",
+                            fontSize: "7.5px",
+                            maxWidth: "66%",
+                          }}
+                        >
+                          Login : {card.dns}
+                        </div>
                       </div>
-
-                      {/* Footer */}
-                      <div className="flex items-center justify-between gap-1 border-t border-slate-200 bg-slate-50 px-1.5 py-[2px] text-[7px] text-slate-600">
-                        <span className="truncate">{card.dns}</span>
-                        <span className="shrink-0 font-mono font-medium">
-                          {card.profile}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             );

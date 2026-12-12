@@ -8,9 +8,16 @@ import {
   formatBytesLimitLabel,
   parseCommentVoucherPrice,
 } from "@/lib/mikrotik/hotspot-filter";
-import { formatUptimeLabel } from "@/lib/voucher-generator";
 import {
+  buildHotspotLoginUrl,
+  formatUptimeLabel,
+  generateQrDataUrl,
+} from "@/lib/voucher-generator";
+import {
+  formatPrintUptimeLabel,
   getPriceBadgeColor,
+} from "@/components/print/voucher-card-colors";
+import {
   VoucherA4PrintSheet,
   type PrintableVoucherCard,
 } from "@/components/print/voucher-a4-print-sheet";
@@ -86,31 +93,40 @@ export default async function PrintFilteredVoucherListPage({
 
   const dnsName = adapter.config.dnsName || "wifi.salikur.net";
 
-  const cards: PrintableVoucherCard[] = matchedUsers.map((u, index) => {
-    const pkg = pkgByProfile.get(u.profile);
-    const commentPrice = parseCommentVoucherPrice(u.comment);
-    const profileNumeric = /^\d+$/.test(u.profile) ? Number(u.profile) : 0;
-    const resolvedPrice =
-      pkg && pkg.price > 0
-        ? pkg.price
-        : commentPrice > 0
-          ? commentPrice
-          : profileNumeric;
+  const cards: PrintableVoucherCard[] = await Promise.all(
+    matchedUsers.map(async (u, index) => {
+      const pkg = pkgByProfile.get(u.profile);
+      const commentPrice = parseCommentVoucherPrice(u.comment);
+      const profileNumeric = /^\d+$/.test(u.profile) ? Number(u.profile) : 0;
+      const resolvedPrice =
+        pkg && pkg.price > 0
+          ? pkg.price
+          : commentPrice > 0
+            ? commentPrice
+            : profileNumeric;
 
-    const password = u.password || u.name;
-    return {
-      num: index + 1,
-      username: u.name,
-      password,
-      loginType: password !== u.name ? "up" : "vc",
-      profile: u.profile || "-",
-      price: resolvedPrice,
-      uptimeLabel: formatUptimeLabel(u.limitUptime),
-      quotaLabel: formatBytesLimitLabel(u.limitBytesTotal),
-      dns: dnsName,
-      badgeColor: getPriceBadgeColor(resolvedPrice, pkg?.cardColor),
-    };
-  });
+      const password = u.password || u.name;
+      const loginUrl = buildHotspotLoginUrl(dnsName, u.name, password);
+      const qrDataUrl = await generateQrDataUrl(loginUrl, "#000000");
+
+      return {
+        num: index + 1,
+        username: u.name,
+        password,
+        loginType: password !== u.name ? "up" : "vc",
+        profile: u.profile || "-",
+        price: resolvedPrice,
+        uptimeLabel: formatPrintUptimeLabel(
+          u.limitUptime,
+          formatUptimeLabel(u.limitUptime)
+        ),
+        quotaLabel: formatBytesLimitLabel(u.limitBytesTotal),
+        dns: dnsName,
+        badgeColor: getPriceBadgeColor(resolvedPrice, pkg?.cardColor),
+        qrDataUrl,
+      };
+    })
+  );
 
   const filterSummaryParts: string[] = [];
   if (selectedIdSet && selectedIdSet.size > 0) {
