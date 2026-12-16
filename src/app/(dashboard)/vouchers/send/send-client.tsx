@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -54,17 +54,34 @@ export interface SendPackageOption {
   mode: string;
   price: number;
   markup: number;
+  mikrotik_server: string;
   mikrotik_profile: string;
   limit_uptime: string;
   limit_total_mb: number;
+  card_color: string;
+}
+
+interface SingleProfilePreset {
+  key: string;
+  label: string;
+  profile: string;
+  server: string;
+  limitUptime: string;
+  quotaMb: number;
+  price: number;
+  cardColor: string;
 }
 
 export function SendVoucherClient({
   resellers,
   packages,
+  mikrotikProfiles = [],
+  mikrotikServers = [],
 }: {
   resellers: SendResellerOption[];
   packages: SendPackageOption[];
+  mikrotikProfiles?: string[];
+  mikrotikServers?: string[];
 }) {
   // Batch form state
   const [resellerId, setResellerId] = useState(resellers[0]?.id ?? "");
@@ -75,12 +92,108 @@ export function SendVoucherClient({
   const [deductBalance, setDeductBalance] = useState(false); // Locked Decision #5: default OFF
   const [sendTelegram, setSendTelegram] = useState(true);
 
+  const singlePresets = useMemo<SingleProfilePreset[]>(() => {
+    const items: SingleProfilePreset[] = [];
+    const seenPkgSpecs = new Set<string>();
+    const coveredProfiles = new Set<string>();
+
+    for (const p of packages) {
+      coveredProfiles.add(p.mikrotik_profile);
+      const specKey = `${p.mikrotik_profile}|${p.price}|${p.limit_uptime}|${p.limit_total_mb}|${p.mikrotik_server}`;
+      if (seenPkgSpecs.has(specKey)) continue;
+      seenPkgSpecs.add(specKey);
+
+      const uptimeTxt =
+        p.limit_uptime && p.limit_uptime !== "00:00:00"
+          ? p.limit_uptime
+          : "Unlimited";
+      items.push({
+        key: `pkg:${p.id}`,
+        label: `${p.name} (${p.mikrotik_profile}) — ${formatIDR(p.price)} • ${uptimeTxt}`,
+        profile: p.mikrotik_profile,
+        server: p.mikrotik_server || "all",
+        limitUptime: p.limit_uptime || "00:00:00",
+        quotaMb: p.limit_total_mb || 0,
+        price: p.price,
+        cardColor: p.card_color || "#20a8d8",
+      });
+    }
+
+    for (const prof of mikrotikProfiles) {
+      if (!prof || coveredProfiles.has(prof)) continue;
+      coveredProfiles.add(prof);
+      const numericPrice = /^\d+$/.test(prof) ? Number(prof) : 0;
+      items.push({
+        key: `router:${prof}`,
+        label:
+          numericPrice > 0
+            ? `Profile Router: ${prof} (${formatIDR(numericPrice)})`
+            : `Profile Router: ${prof}`,
+        profile: prof,
+        server: "all",
+        limitUptime: "1d",
+        quotaMb: 0,
+        price: numericPrice,
+        cardColor: "#20a8d8",
+      });
+    }
+
+    return items;
+  }, [packages, mikrotikProfiles]);
+
+  const serverOptions = useMemo(() => {
+    const set = new Set<string>(["all"]);
+    for (const s of mikrotikServers) {
+      if (s) set.add(s);
+    }
+    for (const p of packages) {
+      if (p.mikrotik_server) set.add(p.mikrotik_server);
+    }
+    return Array.from(set);
+  }, [mikrotikServers, packages]);
+
+  const firstPreset = singlePresets[0];
+
   // Single custom state
   const [singleResellerId, setSingleResellerId] = useState(
     resellers[0]?.id ?? ""
   );
+  const [singlePresetKey, setSinglePresetKey] = useState(
+    firstPreset?.key ?? "__custom__"
+  );
+  const [singleProfile, setSingleProfile] = useState(
+    firstPreset?.profile ?? "default"
+  );
+  const [singleServer, setSingleServer] = useState(
+    firstPreset?.server ?? "all"
+  );
+  const [singleLimitUptime, setSingleLimitUptime] = useState(
+    firstPreset?.limitUptime ?? "1d"
+  );
+  const [singleQuotaMb, setSingleQuotaMb] = useState(
+    String(firstPreset?.quotaMb ?? 0)
+  );
+  const [singlePrice, setSinglePrice] = useState(
+    String(firstPreset?.price ?? 5000)
+  );
+  const [singleCardColor, setSingleCardColor] = useState(
+    firstPreset?.cardColor ?? "#20a8d8"
+  );
   const [singleSendTg, setSingleSendTg] = useState(true);
   const [singleRollback, setSingleRollback] = useState(true);
+
+  function handleSinglePresetChange(nextKey: string) {
+    setSinglePresetKey(nextKey);
+    if (nextKey === "__custom__") return;
+    const preset = singlePresets.find((item) => item.key === nextKey);
+    if (!preset) return;
+    setSingleProfile(preset.profile);
+    setSingleServer(preset.server);
+    setSingleLimitUptime(preset.limitUptime);
+    setSingleQuotaMb(String(preset.quotaMb));
+    setSinglePrice(String(preset.price));
+    setSingleCardColor(preset.cardColor);
+  }
 
   const [lastResult, setLastResult] = useState<VoucherSendResult | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -120,6 +233,12 @@ export function SendVoucherClient({
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     fd.set("reseller_id", singleResellerId);
+    fd.set("profile", singleProfile.trim());
+    fd.set("server", singleServer);
+    fd.set("limit_uptime", singleLimitUptime);
+    fd.set("limit_total_mb", singleQuotaMb);
+    fd.set("price", singlePrice);
+    fd.set("card_color", singleCardColor);
     fd.set("send_telegram", String(singleSendTg));
     fd.set("rollback_on_telegram_fail", String(singleRollback));
 
@@ -347,13 +466,40 @@ export function SendVoucherClient({
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="s-profile">Hotspot Profile MikroTik</Label>
-                    <Input
-                      id="s-profile"
-                      name="profile"
-                      defaultValue={packages[0]?.mikrotik_profile ?? "default"}
+                    <Label htmlFor="s-profile-select">
+                      Hotspot Profile MikroTik
+                    </Label>
+                    <Select
+                      id="s-profile-select"
+                      value={singlePresetKey}
+                      onChange={(e) => handleSinglePresetChange(e.target.value)}
                       required
-                    />
+                    >
+                      {singlePresets.map((preset) => (
+                        <option key={preset.key} value={preset.key}>
+                          {preset.label}
+                        </option>
+                      ))}
+                      <option value="__custom__">
+                        Ketik Profile Manual...
+                      </option>
+                    </Select>
+                    {singlePresetKey === "__custom__" ? (
+                      <Input
+                        id="s-profile"
+                        name="profile"
+                        value={singleProfile}
+                        onChange={(e) => setSingleProfile(e.target.value)}
+                        placeholder="misal: 50000 atau default"
+                        required
+                      />
+                    ) : (
+                      <input
+                        type="hidden"
+                        name="profile"
+                        value={singleProfile}
+                      />
+                    )}
                   </div>
                 </div>
 
@@ -375,7 +521,21 @@ export function SendVoucherClient({
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="s-server">Server Hotspot</Label>
-                    <Input id="s-server" name="server" defaultValue="all" />
+                    <Select
+                      id="s-server"
+                      name="server"
+                      value={singleServer}
+                      onChange={(e) => setSingleServer(e.target.value)}
+                    >
+                      {serverOptions.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                      {!serverOptions.includes(singleServer) ? (
+                        <option value={singleServer}>{singleServer}</option>
+                      ) : null}
+                    </Select>
                   </div>
                 </div>
 
@@ -385,8 +545,9 @@ export function SendVoucherClient({
                     <Input
                       id="s-uptime"
                       name="limit_uptime"
-                      defaultValue="1d"
-                      placeholder="1d / 7d / 00:00:00"
+                      value={singleLimitUptime}
+                      onChange={(e) => setSingleLimitUptime(e.target.value)}
+                      placeholder="1d / 30d / 00:00:00"
                     />
                   </div>
                   <div className="space-y-2">
@@ -396,7 +557,8 @@ export function SendVoucherClient({
                       name="limit_total_mb"
                       type="number"
                       min={0}
-                      defaultValue={0}
+                      value={singleQuotaMb}
+                      onChange={(e) => setSingleQuotaMb(e.target.value)}
                     />
                   </div>
                   <div className="space-y-2">
@@ -406,7 +568,8 @@ export function SendVoucherClient({
                       name="price"
                       type="number"
                       min={0}
-                      defaultValue={5000}
+                      value={singlePrice}
+                      onChange={(e) => setSinglePrice(e.target.value)}
                     />
                   </div>
                 </div>
