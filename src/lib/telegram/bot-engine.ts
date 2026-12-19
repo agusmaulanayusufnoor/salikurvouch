@@ -18,6 +18,8 @@ import {
 } from "@/lib/portalpulsa/client";
 import {
   answerTelegramCallback,
+  clearTelegramMessageButtons,
+  deleteTelegramMessage,
   escapeHtml,
   getBotTokenFromSettings,
   sendLongTelegramMessage,
@@ -696,7 +698,24 @@ async function handleCallbackQuery(
       .eq("id", reqId)
       .maybeSingle();
 
+    const destroyPromptMessage = async () => {
+      if (!cb.message?.message_id) return;
+      const delRes = await deleteTelegramMessage({
+        token: bot.token,
+        chatId: cb.message.chat.id,
+        messageId: cb.message.message_id,
+      });
+      if (!delRes.ok) {
+        await clearTelegramMessageButtons({
+          token: bot.token,
+          chatId: cb.message.chat.id,
+          messageId: cb.message.message_id,
+        });
+      }
+    };
+
     if (!reqRow || reqRow.status !== "pending") {
+      await destroyPromptMessage();
       await answerTelegramCallback({
         token: bot.token,
         callbackQueryId: cb.id,
@@ -710,6 +729,31 @@ async function handleCallbackQuery(
       ? reqRow.resellers[0]
       : reqRow.resellers;
     const amount = Number(reqRow.amount);
+
+    // Atomically claim the pending request so rapid double-clicks cannot double-credit
+    const { data: claimed } = await admin
+      .from("deposit_requests")
+      .update({
+        status: decision,
+        approved_amount: decision === "approved" ? amount : null,
+        processed_by: cb.from.username ?? `tg:${telegramId}`,
+        processed_at: new Date().toISOString(),
+      })
+      .eq("id", reqRow.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (!claimed) {
+      await destroyPromptMessage();
+      await answerTelegramCallback({
+        token: bot.token,
+        callbackQueryId: cb.id,
+        text: "Request deposit sudah diproses sebelumnya.",
+        showAlert: true,
+      });
+      return;
+    }
 
     let balanceAfter = 0;
     if (decision === "approved" && r) {
@@ -725,6 +769,16 @@ async function handleCallbackQuery(
         }
       );
       if (rpcErr) {
+        // Revert claim so admin can retry
+        await admin
+          .from("deposit_requests")
+          .update({
+            status: "pending",
+            approved_amount: null,
+            processed_by: null,
+            processed_at: null,
+          })
+          .eq("id", reqRow.id);
         await answerTelegramCallback({
           token: bot.token,
           callbackQueryId: cb.id,
@@ -737,15 +791,7 @@ async function handleCallbackQuery(
       balanceAfter = Number(row?.balance_after ?? 0);
     }
 
-    await admin
-      .from("deposit_requests")
-      .update({
-        status: decision,
-        approved_amount: decision === "approved" ? amount : null,
-        processed_by: cb.from.username ?? `tg:${telegramId}`,
-        processed_at: new Date().toISOString(),
-      })
-      .eq("id", reqRow.id);
+    await destroyPromptMessage();
 
     await answerTelegramCallback({
       token: bot.token,

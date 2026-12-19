@@ -263,6 +263,29 @@ export async function editTelegramMessageText(params: {
   });
 }
 
+export async function deleteTelegramMessage(params: {
+  token: string;
+  chatId: number | string;
+  messageId: number;
+}) {
+  return telegramPost<boolean>(params.token, "deleteMessage", {
+    chat_id: params.chatId,
+    message_id: params.messageId,
+  });
+}
+
+export async function clearTelegramMessageButtons(params: {
+  token: string;
+  chatId: number | string;
+  messageId: number;
+}) {
+  return telegramPost(params.token, "editMessageReplyMarkup", {
+    chat_id: params.chatId,
+    message_id: params.messageId,
+    reply_markup: { inline_keyboard: [] },
+  });
+}
+
 export async function sendTelegramChatAction(params: {
   token: string;
   chatId: number | string;
