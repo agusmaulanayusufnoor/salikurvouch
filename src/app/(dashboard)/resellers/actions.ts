@@ -7,6 +7,7 @@ import { getActiveServer } from "@/lib/server-context";
 import { createClient } from "@/lib/supabase/server";
 import { formatIDR } from "@/lib/utils";
 import {
+  escapeHtml,
   getBotTokenFromSettings,
   sendTelegramMessage,
 } from "@/lib/telegram/api";
@@ -438,6 +439,34 @@ export async function processDepositRequestAction(params: {
             ? [[{ text: "🎫 Beli Voucher", callback_data: "menu:saldo" }]]
             : undefined,
       });
+
+      if (bot.ownerTelegramId) {
+        const resellerLabel = `@${escapeHtml(reseller.username)} (<code>${reseller.telegram_id}</code>)`;
+        const adminHistoryText =
+          params.decision === "approved"
+            ? [
+                `✅ <b>Deposit Disetujui! (${escapeHtml(bot.serverName)})</b>`,
+                `Reseller: ${resellerLabel}`,
+                `Nominal: <b>${formatIDR(finalAmount)}</b>`,
+                `Saldo Akhir: <b>${formatIDR(balanceAfter ?? 0)}</b>`,
+                `Diproses oleh: ${escapeHtml(staff.username)} (Web)`,
+              ].join("\n")
+            : [
+                `❌ <b>Deposit Ditolak (${escapeHtml(bot.serverName)})</b>`,
+                `Reseller: ${resellerLabel}`,
+                `Nominal: <b>${formatIDR(Number(reqRow.amount))}</b>`,
+                params.notes ? `Alasan: ${escapeHtml(params.notes)}` : null,
+                `Diproses oleh: ${escapeHtml(staff.username)} (Web)`,
+              ]
+                .filter(Boolean)
+                .join("\n");
+
+        await sendTelegramMessage({
+          token: bot.token,
+          chatId: bot.ownerTelegramId,
+          text: adminHistoryText,
+        });
+      }
     } catch {
       // non-fatal
     }

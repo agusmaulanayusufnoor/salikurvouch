@@ -756,6 +756,10 @@ async function handleCallbackQuery(
           : "Deposit ditolak.",
     });
 
+    const actorLabel = cb.from.username
+      ? `@${escapeHtml(cb.from.username)}`
+      : `<code>${telegramId}</code>`;
+
     if (r) {
       await sendTelegramMessage({
         token: bot.token,
@@ -768,6 +772,33 @@ async function handleCallbackQuery(
           decision === "approved"
             ? [[{ text: "🎫 Beli Voucher", callback_data: "menu:saldo" }]]
             : undefined,
+      });
+    }
+
+    if (bot.ownerTelegramId) {
+      const resellerLabel = r
+        ? `@${escapeHtml(r.username)} (<code>${r.telegram_id}</code>)`
+        : "-";
+      const adminHistoryText =
+        decision === "approved"
+          ? [
+              `✅ <b>Deposit Disetujui! (${escapeHtml(bot.serverName)})</b>`,
+              `Reseller: ${resellerLabel}`,
+              `Nominal: <b>${formatIDR(amount)}</b>`,
+              `Saldo Akhir: <b>${formatIDR(balanceAfter)}</b>`,
+              `Diproses oleh: ${actorLabel}`,
+            ].join("\n")
+          : [
+              `❌ <b>Deposit Ditolak (${escapeHtml(bot.serverName)})</b>`,
+              `Reseller: ${resellerLabel}`,
+              `Nominal: <b>${formatIDR(amount)}</b>`,
+              `Diproses oleh: ${actorLabel}`,
+            ].join("\n");
+
+      await sendTelegramMessage({
+        token: bot.token,
+        chatId: bot.ownerTelegramId,
+        text: adminHistoryText,
       });
     }
     return;
