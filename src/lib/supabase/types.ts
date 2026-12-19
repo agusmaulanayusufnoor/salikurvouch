@@ -386,6 +386,141 @@ export type Database = {
           },
         ]
       }
+      hotspot_direct_orders: {
+        Row: {
+          admin_tg_chat_id: number | null
+          admin_tg_message_id: number | null
+          amount: number
+          batch_id: string | null
+          client_ip: string | null
+          client_mac: string | null
+          created_at: string
+          customer_phone: string
+          id: string
+          limit_uptime: string
+          login_url: string | null
+          mikrotik_profile: string
+          order_code: string
+          package_id: string | null
+          payment_method: string
+          processed_at: string | null
+          processed_by: string | null
+          proof_file_path: string | null
+          reject_reason: string | null
+          router_id: string | null
+          server_id: string
+          status: string
+          updated_at: string
+          voucher_code: string | null
+          voucher_error: string | null
+          voucher_id: number | null
+          voucher_status: string
+          wa_error: string | null
+          wa_message_id: string | null
+          wa_status: string
+        }
+        Insert: {
+          admin_tg_chat_id?: number | null
+          admin_tg_message_id?: number | null
+          amount?: number
+          batch_id?: string | null
+          client_ip?: string | null
+          client_mac?: string | null
+          created_at?: string
+          customer_phone: string
+          id?: string
+          limit_uptime?: string
+          login_url?: string | null
+          mikrotik_profile?: string
+          order_code: string
+          package_id?: string | null
+          payment_method?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          proof_file_path?: string | null
+          reject_reason?: string | null
+          router_id?: string | null
+          server_id?: string
+          status?: string
+          updated_at?: string
+          voucher_code?: string | null
+          voucher_error?: string | null
+          voucher_id?: number | null
+          voucher_status?: string
+          wa_error?: string | null
+          wa_message_id?: string | null
+          wa_status?: string
+        }
+        Update: {
+          admin_tg_chat_id?: number | null
+          admin_tg_message_id?: number | null
+          amount?: number
+          batch_id?: string | null
+          client_ip?: string | null
+          client_mac?: string | null
+          created_at?: string
+          customer_phone?: string
+          id?: string
+          limit_uptime?: string
+          login_url?: string | null
+          mikrotik_profile?: string
+          order_code?: string
+          package_id?: string | null
+          payment_method?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          proof_file_path?: string | null
+          reject_reason?: string | null
+          router_id?: string | null
+          server_id?: string
+          status?: string
+          updated_at?: string
+          voucher_code?: string | null
+          voucher_error?: string | null
+          voucher_id?: number | null
+          voucher_status?: string
+          wa_error?: string | null
+          wa_message_id?: string | null
+          wa_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hotspot_direct_orders_server_id_fkey"
+            columns: ["server_id"]
+            isOneToOne: false
+            referencedRelation: "servers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hotspot_direct_orders_router_id_fkey"
+            columns: ["router_id"]
+            isOneToOne: false
+            referencedRelation: "routers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hotspot_direct_orders_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "voucher_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hotspot_direct_orders_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "voucher_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hotspot_direct_orders_voucher_id_fkey"
+            columns: ["voucher_id"]
+            isOneToOne: false
+            referencedRelation: "vouchers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       password_reset_otps: {
         Row: {
           attempts: number

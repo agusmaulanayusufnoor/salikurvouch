@@ -35,6 +35,7 @@ import {
   Plus,
   Loader2,
   Database,
+  QrCode,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ServerSummary } from "@/lib/server-context";
@@ -76,6 +77,7 @@ const NAV_GROUPS: NavGroup[] = [
       { label: "List Semua Voucher", href: "/vouchers/list", icon: List },
       { label: "Voucher Aktif Login", href: "/vouchers/active", icon: Wifi },
       { label: "Generate & Kirim", href: "/vouchers/send", icon: Ticket },
+      { label: "Order QRIS Hotspot", href: "/vouchers/qris-orders", icon: QrCode },
       { label: "Riwayat Batch & PDF", href: "/vouchers/batches", icon: Package },
       { label: "Paket Voucher", href: "/vouchers/packages", icon: Tag },
       { label: "Riwayat Mutasi", href: "/vouchers/history", icon: History },

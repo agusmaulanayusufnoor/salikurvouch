@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC_PATHS = [
   "/login",
   "/reset-password",
+  "/beli-voucher",
+  "/api/public",
   "/api/telegram/webhook",
   "/api/ppob/callback",
   "/api/download/apk",

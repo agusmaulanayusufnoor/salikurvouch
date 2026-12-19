@@ -17,6 +17,10 @@ import {
   getPortalPulsaCatalog,
 } from "@/lib/portalpulsa/client";
 import {
+  approveHotspotQrisOrder,
+  rejectHotspotQrisOrder,
+} from "@/lib/hotspot-qris/service";
+import {
   answerTelegramCallback,
   clearTelegramMessageButtons,
   deleteTelegramMessage,
@@ -675,6 +679,64 @@ async function handleCallbackQuery(
     const amount = Number(data.slice(4));
     await answerTelegramCallback({ token: bot.token, callbackQueryId: cb.id });
     await handleDepositRequestFlow({ admin, bot, chatId, telegramId, amount });
+    return;
+  }
+
+  if (data.startsWith("hq:approve:") || data.startsWith("hq:reject:")) {
+    const isAdmin = await isBotAdmin(admin, bot, telegramId);
+    if (!isAdmin) {
+      await answerTelegramCallback({
+        token: bot.token,
+        callbackQueryId: cb.id,
+        text: "Hanya admin yang berwenang.",
+        showAlert: true,
+      });
+      return;
+    }
+
+    const destroyPromptMessage = async () => {
+      if (!cb.message?.message_id) return;
+      const delRes = await deleteTelegramMessage({
+        token: bot.token,
+        chatId: cb.message.chat.id,
+        messageId: cb.message.message_id,
+      });
+      if (!delRes.ok) {
+        await clearTelegramMessageButtons({
+          token: bot.token,
+          chatId: cb.message.chat.id,
+          messageId: cb.message.message_id,
+        });
+      }
+    };
+
+    const orderId = data.split(":")[2];
+    const actorLabel = cb.from.username
+      ? `@${cb.from.username}`
+      : `tg:${telegramId}`;
+
+    if (data.startsWith("hq:approve:")) {
+      const res = await approveHotspotQrisOrder({ orderId, actorLabel });
+      await destroyPromptMessage();
+      await answerTelegramCallback({
+        token: bot.token,
+        callbackQueryId: cb.id,
+        text: res.ok
+          ? `Voucher ${res.voucherCode ?? ""} dibuat!`
+          : res.message.slice(0, 180),
+        showAlert: !res.ok && !res.alreadyProcessed,
+      });
+      return;
+    }
+
+    const res = await rejectHotspotQrisOrder({ orderId, actorLabel });
+    await destroyPromptMessage();
+    await answerTelegramCallback({
+      token: bot.token,
+      callbackQueryId: cb.id,
+      text: res.ok ? "Pembelian voucher QRIS ditolak." : res.message.slice(0, 180),
+      showAlert: !res.ok && !res.alreadyProcessed,
+    });
     return;
   }
 
