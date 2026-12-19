@@ -68,6 +68,28 @@ export function buildVoucherWhatsappMessage(params: {
   return lines.join("\n");
 }
 
+export function buildRejectedWhatsappMessage(params: {
+  serverName: string;
+  orderCode: string;
+  profile: string;
+  amount: number;
+  reason?: string | null;
+}): string {
+  const lines = [
+    `❌ *Pembelian Voucher WiFi Ditolak*`,
+    `Mohon maaf, pesanan voucher *${params.serverName}* Anda belum dapat disetujui.`,
+    ``,
+    `Order ID : *${params.orderCode}*`,
+    `Paket    : *${params.profile}*`,
+    `Nominal  : *${formatIDR(params.amount)}*`,
+    `Alasan   : ${params.reason?.trim() || "Bukti pembayaran tidak valid atau dana belum masuk."}`,
+    ``,
+    `Silakan lakukan upload ulang bukti pembayaran yang sesuai atau hubungi admin jika dana sudah terpotong.`,
+  ];
+
+  return lines.join("\n");
+}
+
 export async function sendFonnteMessage(params: {
   target: string;
   message: string;

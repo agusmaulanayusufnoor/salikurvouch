@@ -15,6 +15,7 @@ import {
   sendTelegramMessage,
 } from "@/lib/telegram/api";
 import {
+  buildRejectedWhatsappMessage,
   buildVoucherWhatsappMessage,
   sendFonnteMessage,
 } from "@/lib/whatsapp/fonnte";
@@ -475,6 +476,35 @@ export async function rejectHotspotQrisOrder(params: {
     };
   }
 
+  const { data: srv } = await admin
+    .from("servers")
+    .select("name")
+    .eq("id", claimed.server_id)
+    .maybeSingle();
+
+  const waRes = await sendFonnteMessage({
+    target: claimed.customer_phone,
+    message: buildRejectedWhatsappMessage({
+      serverName: srv?.name ?? "SalikurNet",
+      orderCode: claimed.order_code,
+      profile: claimed.mikrotik_profile,
+      amount: Number(claimed.amount),
+      reason: claimed.reject_reason,
+    }),
+  });
+
+  const waStatus = waRes.ok ? "sent" : "failed";
+
+  await admin
+    .from("hotspot_direct_orders")
+    .update({
+      wa_status: waStatus,
+      wa_message_id: waRes.messageId,
+      wa_error: waRes.error,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", claimed.id);
+
   const bot = await getBotTokenFromSettings(claimed.server_id);
   if (bot?.ownerTelegramId) {
     const lines = [
@@ -483,6 +513,11 @@ export async function rejectHotspotQrisOrder(params: {
       `No. WA   : <code>${escapeHtml(claimed.customer_phone)}</code>`,
       `Nominal  : <b>${formatIDR(Number(claimed.amount))}</b>`,
       `Alasan   : ${escapeHtml(claimed.reject_reason || "-")}`,
+      `WA Fonnte: ${
+        waStatus === "sent"
+          ? "✅ Terkirim"
+          : `❌ Gagal (${escapeHtml(waRes.error ?? "unknown")})`
+      }`,
       `Diproses : ${escapeHtml(params.actorLabel)}`,
     ];
     await sendTelegramMessage({
@@ -495,7 +530,11 @@ export async function rejectHotspotQrisOrder(params: {
   return {
     ok: true,
     orderCode: claimed.order_code,
-    message: `Order ${claimed.order_code} ditolak.`,
+    waStatus,
+    message:
+      waStatus === "sent"
+        ? `Order ${claimed.order_code} ditolak & notif terkirim ke WA pembeli.`
+        : `Order ${claimed.order_code} ditolak, namun notif WA gagal (${waRes.error}).`,
   };
 }
 
