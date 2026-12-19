@@ -8,11 +8,15 @@ import {
   Download,
   ExternalLink,
   Loader2,
+  MessageCircle,
   RefreshCw,
   Upload,
   XCircle,
 } from "lucide-react";
 import { formatIDR } from "@/lib/utils";
+
+const ADMIN_WA_DISPLAY = "081224936890";
+const ADMIN_WA_INTL = "6281224936890";
 
 interface OrderStatusPayload {
   ok: boolean;
@@ -342,7 +346,25 @@ export function BeliVoucherClient({
           Memeriksa status otomatis...
         </div>
 
-        <div className="flex gap-2 pt-2">
+        <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-center">
+          <p className="text-[11px] leading-relaxed text-emerald-100">
+            Jika dalam <strong>5 menit</strong> tidak ada balasan, silakan
+            kirim bukti pembayaran secara manual ke WhatsApp Admin:
+          </p>
+          <a
+            href={`https://wa.me/${ADMIN_WA_INTL}?text=${encodeURIComponent(
+              `Halo Admin ${serverName}, saya sudah membayar QRIS untuk Order ID ${orderStatus?.orderCode ?? activeOrderCode} (${formatIDR(price)}). Mohon dibantu konfirmasi.`
+            )}`}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+          >
+            <MessageCircle className="size-4" />
+            Hubungi WhatsApp Admin ({ADMIN_WA_DISPLAY})
+          </a>
+        </div>
+
+        <div className="flex gap-2 pt-1">
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -487,6 +509,24 @@ export function BeliVoucherClient({
           "Kirim Bukti Pembayaran"
         )}
       </button>
+
+      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-center">
+        <p className="text-[11px] leading-relaxed text-emerald-100">
+          Jika dalam <strong>5 menit</strong> tidak ada balasan, kirim bukti
+          pembayaran secara manual ke WhatsApp Admin:
+        </p>
+        <a
+          href={`https://wa.me/${ADMIN_WA_INTL}?text=${encodeURIComponent(
+            `Halo Admin ${serverName}, saya ingin mengirim bukti pembayaran QRIS manual untuk paket ${profile} (${formatIDR(price)}).`
+          )}`}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/30"
+        >
+          <MessageCircle className="size-4" />
+          Hubungi WhatsApp Admin ({ADMIN_WA_DISPLAY})
+        </a>
+      </div>
 
       {loginUrl ? (
         <a
